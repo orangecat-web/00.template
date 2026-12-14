@@ -20,13 +20,18 @@ function categoryTypeText(ids) {
 // 僅在操作分類時帶入；讀取作品與手動改字都不觸發，保留既有文案。
 function updateCategoryType() {form.value.category=categoryTypeText(form.value.categoryIds)}
 const dirty=computed(()=>!!form.value && JSON.stringify(form.value)!==baseline.value)
-// 分類與搜尋只篩選清單，不改動右側尚未儲存的表單。
-const categoryCounts=computed(()=>Object.fromEntries(projectCategories.map(category=>[category.id,category.id==='all'?records.value.length:records.value.filter(record=>record.project.categoryIds?.includes(category.id)).length])))
+const statusFilter=ref('all')
+const statusOptions=[['all','全部'],['hasDraft','有草稿'],['published','已公開']]
+const statusRecords=computed(()=>statusFilter.value==='all'
+  ? [...records.value].sort((a,b)=>Number(b.hasDraft)-Number(a.hasDraft))
+  : records.value.filter(record=>record[statusFilter.value]))
+// 狀態、分類與搜尋只篩選清單，不改動右側尚未儲存的表單。
+const categoryCounts=computed(()=>Object.fromEntries(projectCategories.map(category=>[category.id,category.id==='all'?statusRecords.value.length:statusRecords.value.filter(record=>record.project.categoryIds?.includes(category.id)).length])))
 const visibleRecords=computed(()=>{
   const keyword=search.value.trim().toLocaleLowerCase()
-  return records.value.filter(record=>(categoryFilter.value==='all'||record.project.categoryIds?.includes(categoryFilter.value)) && `${record.project.title} ${record.project.id}`.toLocaleLowerCase().includes(keyword))
+  return statusRecords.value.filter(record=>(categoryFilter.value==='all'||record.project.categoryIds?.includes(categoryFilter.value)) && `${record.project.title} ${record.project.id}`.toLocaleLowerCase().includes(keyword))
 })
-function clearFilters(){categoryFilter.value='all';search.value=''}
+function clearFilters(){statusFilter.value='all';categoryFilter.value='all';search.value=''}
 const inbox=computed(()=>repositories.value.filter(repo=>!records.value.some(r=>r.project.githubRepository?.toLowerCase()===repo.name.toLowerCase())))
 const tags=computed({get:()=>form.value?.techTags?.join(', ')||'',set:value=>{form.value.techTags=value.split(/[,，·]/).map(t=>t.trim()).filter(Boolean)}})
 const currentRecord=computed(()=>records.value.find(item=>item.project.id===currentId.value))
@@ -166,12 +171,14 @@ main.admin-shell
   .admin-layout(v-if="authenticated")
     aside.admin-sidebar
       button.admin-primary(type="button" :disabled="busy" @click="newProject") 新增作品
+      .admin-status-filter(role="group" aria-label="作品狀態")
+        button(v-for="[value,label] in statusOptions" :key="value" type="button" :aria-pressed="statusFilter === value" @click="statusFilter=value") {{ label }}
       label(for="admin-category-filter") 作品分類
       select#admin-category-filter(v-model="categoryFilter")
         option(v-for="category in projectCategories" :key="category.id" :value="category.id") {{ category.label }}（{{ categoryCounts[category.id] }}）
       label 搜尋作品
         input(v-model="search" type="search")
-      p.admin-filter-count(role="status") 顯示 {{ visibleRecords.length }} / {{ records.length }} 件作品
+      p.admin-filter-count(role="status") 顯示 {{ visibleRecords.length }} / {{ statusRecords.length }} 件作品
       nav.admin-records(aria-label="作品清單")
         button(v-for="item in visibleRecords" :key="item.project.id" type="button" :class="{ 'is-selected': currentId === item.project.id }" :disabled="busy" @click="select(item.project.id)")
           strong {{ item.project.title || '未命名作品' }}

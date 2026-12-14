@@ -214,3 +214,14 @@ body
 .admin-shell .admin-danger
   color: #913620
   border-color: #b47160
+
+.admin-status-filter
+  display: grid
+  grid-template-columns: repeat(3, 1fr)
+  gap: 4px
+  margin-block: 12px
+  button
+    padding-inline: 4px
+    &[aria-pressed="true"]
+      background: #295e48
+      color: #fff

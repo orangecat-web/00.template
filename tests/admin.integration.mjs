@@ -217,6 +217,15 @@ async function run() {
   await page.goto(base+'/admin.html');await page.getByLabel('帳號',{exact:true}).fill(credential.username);await page.getByLabel('密碼',{exact:true}).fill(credential.password);await page.getByRole('button',{name:'登入',exact:true}).click()
   await page.locator('.admin-records button').first().waitFor()
   const adminRecords=(await admin.request('projects')).data.records
+  const selectStatus=name=>page.getByRole('button',{name,exact:true}).click()
+  const titles=page.locator('.admin-records strong')
+  const drafts=adminRecords.filter(item=>item.hasDraft)
+  const allRecords=[...drafts,...adminRecords.filter(item=>!item.hasDraft)]
+  for(const [name,items] of [['全部',allRecords],['有草稿',drafts],['已公開',adminRecords.filter(item=>item.published)]]){
+    await selectStatus(name)
+    assert.deepEqual(await titles.allTextContents(),items.map(item=>item.project.title))
+  }
+  await selectStatus('全部')
   const categorySelect=page.getByRole('combobox',{name:'作品分類',exact:true})
   const search=page.getByRole('searchbox',{name:'搜尋作品',exact:true})
   for(const category of ['frontend','web','graphic','product-photo']){
@@ -228,6 +237,9 @@ async function run() {
   }
   await categorySelect.selectOption('frontend');await search.fill('互動實驗室')
   assert.equal(await page.locator('.admin-records button').count(),1)
+  await selectStatus('已公開')
+  assert.equal(await categorySelect.inputValue(),'frontend')
+  assert.equal(await search.inputValue(),'互動實驗室')
   await categorySelect.selectOption('graphic')
   await page.getByText('沒有符合條件的作品。',{exact:true}).waitFor()
   await page.getByRole('button',{name:'清除篩選與搜尋',exact:true}).click()
@@ -235,7 +247,7 @@ async function run() {
   await page.locator('.admin-records button').first().click()
   const originalTitle=await page.getByLabel('作品名稱',{exact:true}).inputValue()
   const typeText=page.getByLabel('類型文字',{exact:true})
-  assert.equal(await typeText.inputValue(),adminRecords[0].project.category,'載入舊作品保留原類型文案')
+  assert.equal(await typeText.inputValue(),allRecords[0].project.category,'載入舊作品保留原類型文案')
   const originalType=await typeText.inputValue()
   await page.getByLabel('作品名稱',{exact:true}).fill('尚未儲存的分類切換測試')
   await categorySelect.selectOption('product-photo')
