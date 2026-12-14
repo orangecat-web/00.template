@@ -26,6 +26,7 @@ dist/*
 # 管理後台的私有設定、執行資料與上傳檔，不進 Git。
 portfolio-private/
 public/uploads/
+dist/
 
 !docs/portfolio-admin.md
 portfolio-install.local/
