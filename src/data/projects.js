@@ -38,7 +38,6 @@ export const managedPortfolio = import.meta.env?.VITE_PORTFOLIO_MODE === 'manage
 export const projects = reactive(managedPortfolio ? [] : mergeGithubProjects(baseProjects, snapshot.repositories, githubConfig));
 export function replacePublishedProjects(items) {
   projects.splice(0, projects.length, ...[...items].sort((a,b)=>(a.sortOrder ?? 0)-(b.sortOrder ?? 0)));
-  rebuildOrder();
 }
 export function updateGithubProjects(repositories) {
   if (managedPortfolio) return;
@@ -54,67 +53,22 @@ export const featuredProjects = computed(() => projects
   .sort((a,b)=>(a.featuredOrder ?? 0)-(b.featuredOrder ?? 0))
   .slice(0,3));
 
-// 同一分頁共用一個隨機種子，避免翻頁、進內頁再返回時作品跳位。
-function sessionSeed() {
-  const key = "portfolio-work-order-v1";
-  try {
-    const saved = window.sessionStorage.getItem(key);
-    if (saved !== null) return Number(saved) >>> 0;
-    const seed = Math.floor(Math.random() * 0x100000000);
-    window.sessionStorage.setItem(key, String(seed));
-    return seed;
-  } catch {
-    return Math.floor(Math.random() * 0x100000000);
-  }
-}
-
-// ═══ 固定種子亂數：跨分頁維持全部作品排序 ═══
-function seededRandom(seed) {
-  let state = seed;
-  return () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let value = Math.imul(state ^ (state >>> 15), 1 | state);
-    value ^= value + Math.imul(value ^ (value >>> 7), 61 | value);
-    return ((value ^ (value >>> 14)) >>> 0) / 0x100000000;
-  };
-}
-
-function shuffle(items, random) {
-  const shuffled = [...items];
-  for (let index = shuffled.length - 1; index > 0; index--) {
-    const next = Math.floor(random() * (index + 1));
-    const selected = shuffled[index];
-    shuffled[index] = shuffled[next];
-    shuffled[next] = selected;
-  }
-  return shuffled;
-}
-
-const orderSeed = sessionSeed();
-const allOrder = new Map();
-function rebuildOrder() {
-  const random = seededRandom(orderSeed);
-  const laboratory = projects.find(project => project.id === 'orange-cat-vue');
-  const online = projects.filter(project => project !== laboratory && project.categoryIds.includes('web') && /^https?:\/\//i.test(project.externalUrl || ''));
-  const others = projects.filter(project => project !== laboratory && !online.includes(project));
-  allOrder.clear();
-  [...(laboratory ? [laboratory] : []), ...shuffle(online,random), ...shuffle(others,random)].forEach((project,index)=>allOrder.set(project.id,index));
-}
-rebuildOrder();
-
 // ═══ 分類驗證、篩選與搜尋 ═══
 export function resolveProjectCategory(id) {
   return projectCategories.some((category) => category.id === id) ? id : "all";
 }
 
+// 舊後台作品沒有發布時間，僅能以新增時預設的排序值估算先後。
+function legacyOrder(project) {
+  return /^work-[a-f0-9]{16}$/.test(project.id) ? (project.sortOrder ?? 0) : -1;
+}
+
 export function filterProjects(items, categoryId) {
-  return categoryId === "all"
-    ? [...items].sort(
-        (first, second) =>
-          (allOrder.get(first.id) ?? Infinity) -
-          (allOrder.get(second.id) ?? Infinity),
-      )
-    : items.filter((project) => project.categoryIds?.includes(categoryId));
+  const matches = items.filter(project => categoryId === "all" || project.categoryIds?.includes(categoryId));
+  return matches.sort((a, b) => {
+    if (a.publishedAt || b.publishedAt) return (b.publishedAt ?? 0) - (a.publishedAt ?? 0);
+    return legacyOrder(b) - legacyOrder(a);
+  });
 }
 
 export function searchProjects(items, query) {

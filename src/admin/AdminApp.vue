@@ -237,7 +237,7 @@ main.admin-shell
               | 首頁精選（最多三件）
             label 精選排序（數字小的在前）
               input(v-model.number="form.featuredOrder" type="number" min="0" max="100000")
-            label 分類排序（數字小的在前）
+            label 後台排序（數字小的在前）
               input(v-model.number="form.sortOrder" type="number" min="0" max="100000")
         fieldset(:disabled="busy")
           legend 圖片上傳

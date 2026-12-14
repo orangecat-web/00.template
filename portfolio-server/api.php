@@ -82,6 +82,7 @@ try {
         $project=normalize_project($s['drafts'][$id]['project'],$s,$id,true);
         publish_assets($project,$s); snapshot($s);
         $s['published']=array_values(array_filter($s['published'],fn($p)=>$p['id']!==$id));
+        $project['publishedAt']=(int)floor(microtime(true)*1000);
         $s['published'][]=$project;
         usort($s['published'],fn($a,$b)=>$a['sortOrder']<=>$b['sortOrder']);
         unset($s['drafts'][$id]); $s['versions'][$id]++;

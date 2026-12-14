@@ -151,3 +151,19 @@ test('已排除的倉庫不會從 API 或舊快取重新建立作品',()=>{
   const result=mergeGithubProjects([],oldCache,config)
   assert.deepEqual(result.map(project=>project.id),['github-keep-this'])
 })
+
+test('全部與分類依發布時間倒序，無時間的舊作品排在後面', async () => {
+  const { filterProjects } = await import('../src/data/projects.js')
+  const items = [
+    { id: 'orange-cat-vue' },
+    { id: 'work-0000000000000001', sortOrder: 95 },
+    { id: 'older', publishedAt: 100 },
+    { id: 'other', publishedAt: 300 },
+    { id: 'work-0000000000000002', sortOrder: 101 },
+    { id: 'newer', publishedAt: 200 },
+  ].map(item => ({ ...item, categoryIds: [item.id === 'other' ? 'graphic' : 'web'] }))
+  const expected = [items[5], items[2], items[4], items[1], items[0]]
+  assert.deepEqual(filterProjects(items, 'all'), [items[3], ...expected])
+  assert.deepEqual(filterProjects(items, 'web'), expected)
+  assert.equal(items[0].id, 'orange-cat-vue')
+})

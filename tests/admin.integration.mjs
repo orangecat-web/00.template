@@ -176,6 +176,7 @@ async function run() {
   assert.equal((await admin.request('review',{body:{id,version}})).status,200)
   assert.equal((await admin.request('publish',{body:{id,version}})).status,200)
   const live=(await anonymous.request('portfolio')).data.projects.find(p=>p.id===id)
+  assert.ok(Number.isSafeInteger(live.publishedAt) && live.publishedAt>0)
   assert.equal(live.title,project.title);assert.match(live.image,/-cover.webp$/);assert.match(live.detailImage,/-display.webp$/)
   assert.equal(await statusOf(base+live.image),200);assert.equal(await statusOf(base+live.gallery[0].src),200)
   version=(await admin.request(`project&id=${id}`)).data.version
@@ -186,6 +187,7 @@ async function run() {
   assert.equal((await admin.request('publish',{body:{id,version}})).status,409)
   await admin.request('review',{body:{id,version}});assert.equal((await admin.request('publish',{body:{id,version}})).status,200)
   let liveRecord=(await admin.request(`project&id=${id}`)).data
+  assert.ok(liveRecord.project.publishedAt>live.publishedAt)
   const removed=await admin.request('unpublish',{body:{id,version:liveRecord.version}});assert.equal(removed.status,200)
   assert.ok(!(await anonymous.request('portfolio')).data.projects.some(p=>p.id===id))
   assert.equal((await admin.request(`preview&id=${id}`)).status,200)
